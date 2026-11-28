@@ -159,7 +159,8 @@ Open a pull request that touches `infra/app` and you get the comment above.
 
 **Read on**
 
-- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md): how a run works (locks, apply requirements, auto-merge), lock and plan storage providers, who can start a run and what it may execute.
+- [`docs/USE_CASES.md`](docs/USE_CASES.md): settings by what you want to achieve (drift detection, manual runs, auto-merge, several environments, Google Cloud, ...).
+- [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md): how it works. How a run works, locks, apply requirements, comments, who can start a run and what it may execute.
 - [`docs/PARAMETERS.md`](docs/PARAMETERS.md): every action input, `nikama.yml` key and environment variable with its default.
 - [`examples/nikama.yml`](examples/nikama.yml): the full configuration schema.
 - [`docs/MIGRATION.md`](docs/MIGRATION.md): switching over from Digger.

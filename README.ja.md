@@ -159,7 +159,8 @@ projects:
 
 **さらに詳しく**
 
-- [`docs/CONFIGURATION.ja.md`](docs/CONFIGURATION.ja.md): 実行の流れ（ロック、apply の条件、自動マージ）、ロックと plan 保存のプロバイダ、誰が実行を開始でき何を実行してよいか。
+- [`docs/USE_CASES.ja.md`](docs/USE_CASES.ja.md): やりたいこと別の設定例（ドリフト検知、手動実行、自動マージ、複数環境、Google Cloud など）。
+- [`docs/CONFIGURATION.ja.md`](docs/CONFIGURATION.ja.md): 仕組みの解説。実行の流れ、ロック、apply の条件、コメント、誰が実行を開始でき何を実行してよいか。
 - [`docs/PARAMETERS.ja.md`](docs/PARAMETERS.ja.md): アクションの入力、`nikama.yml` のキー、環境変数の一覧とデフォルト値。
 - [`examples/nikama.yml`](examples/nikama.yml): 設定スキーマの全体。
 - [`docs/MIGRATION.ja.md`](docs/MIGRATION.ja.md): Digger からの移行。
