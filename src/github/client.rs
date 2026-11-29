@@ -143,6 +143,8 @@ pub struct IssueInfo {
     pub number: u64,
     pub title: String,
     #[serde(default)]
+    pub body: Option<String>,
+    #[serde(default)]
     #[allow(dead_code)] // part of the API response
     pub html_url: String,
 }

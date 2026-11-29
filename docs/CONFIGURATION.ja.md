@@ -34,6 +34,8 @@ nikama の機能と設定を解説します。
   - [古い plan コメントの折りたたみ](#古い-plan-コメントの折りたたみ)
 - [手動実行](#手動実行)
 - [ドリフト検知](#ドリフト検知)
+  - [Slack](#slack)
+  - [GitHub Issue](#github-issue)
 - [セキュリティ](#セキュリティ)
   - [コマンドを実行できる人](#コマンドを実行できる人)
   - [設定の信頼](#設定の信頼)
@@ -746,24 +748,101 @@ GitHub Actions の外で試す場合は、同じ環境変数（`NIKAMA_MODE=manu
 プロジェクトの `drift_include_patterns` / `drift_exclude_patterns` は、プロジェクトの
 `dir` に対する glob です。`branch` フィルタは使われません。
 
-**通知先** は Slack か GitHub Issue のどちらか 1 つで、両方設定した場合は Slack が
-使われます。通知先がない場合、ドリフトモードは終了コード `8` で終了します。
-
-- `drift-detection-slack-notification-url`: incoming webhook にプロジェクトごとの
-  メッセージを送ります。plan 出力は Slack の上限に合わせて分割されます。
-  `drift-detection-slack-notification-prefix` でメッセージの先頭に文面を追加でき、
-  `<@U012AB3CD>` の形式でメンションも入れられます。plan が失敗したプロジェクトも
-  Slack に通知されます。
-- `drift-github-issues: true`: ドリフトしたプロジェクトごとに
-  「Drift detected in project: <name>」という Issue を作成します。
-  `drift-github-issue-label`（デフォルト `digger`）のラベルをすべて持つ同名の
-  未解決 Issue があればその本文を更新し、なければ作成します（`issues: write` が
-  必要）。ドリフトが解消しても Issue は自動では閉じません。plan の失敗は
-  ログに出るだけで Issue にはなりません。
-
 ドリフト実行はロックと plan 保存を使わず、`config-ref` に関係なくチェックアウトの
 設定を読みます。plan が 1 つでも失敗するか通知に失敗すると、終了コードは `8` に
 なります。
+
+**通知先** は Slack か GitHub Issue のどちらか 1 つで、両方設定した場合は Slack が
+使われます。通知先がない場合、ドリフトモードは終了コード `8` で終了します。
+
+### Slack
+
+`drift-detection-slack-notification-url` に incoming webhook を指定すると、
+ドリフトしたプロジェクトごとに 1 通送ります。
+
+````
+<@U012AB3CD> ドリフトを確認してください
+:warning: *Drift detected:* `prod-network`  (+1 ~2 -0 ±1)
+*Repository:* acme/infra  ·  *Directory:* `infra/prod/network`  ·  *Workspace:* default
+
+➕ `aws_security_group_rule.allow_https`
+🔄 `aws_instance.bastion`
+♻️ `aws_db_parameter_group.main`
+
+```
+  # aws_db_parameter_group.main must be replaced
+-/+ resource "aws_db_parameter_group" "main" {
+      ~ family = "postgres15" -> "postgres16" # forces replacement
+  ...
+... (truncated)
+```
+Full plan: <https://github.com/acme/infra/actions/runs/123|Workflow run>  ·  Fix: comment `nikama apply -p prod-network` on a PR touching this project
+````
+
+- 1 行目は `drift-slack-notification-prefix` です。`<@U012AB3CD>` の形式で
+  メンションを入れられます。
+- リソースは 20 件まで、plan は抜粋です。全文が必要なら
+  `drift-slack-full-plan: true` で、このメッセージのあとに plan 全文を
+  複数メッセージに分けて送ります。
+- plan が失敗したプロジェクトは `:x: *Drift check failed:*` で始まる同じ形の
+  メッセージになり、エラーの末尾が入ります。
+- ドリフトか失敗が 1 つでもあると、最後にまとめを 1 通送ります。
+
+````
+:bar_chart: *Drift check summary:* acme/infra  —  12 projects checked
+:warning: 2 drifted: `prod-network` (+1 ~2 -0 ±1), `prod-db` (+0 ~1 -0 ±0)
+:x: 1 failed: `staging-eks`
+:white_check_mark: 9 clean
+<https://github.com/acme/infra/actions/runs/123|Workflow run>
+````
+
+### GitHub Issue
+
+`drift-github-issues: true` にすると、ドリフトしたプロジェクトごとに
+「Drift detected in project: <name>」という Issue を作ります（`issues: write` が
+必要）。本文は次の形です。
+
+````markdown
+## :warning: Drift detected in `prod-network`
+
+| | |
+|---|---|
+| Repository | `acme/infra` |
+| Directory | `infra/prod/network` |
+| Workspace | `default` |
+| Changes | `+1 ~2 -0 ±1` (3 resources) |
+| Last detected | 2026-11-29 00:05 UTC · [workflow run](https://github.com/acme/infra/actions/runs/123) |
+| First detected | 2026-11-27 00:04 UTC |
+
+### Plan summary
+
+| Resource | Action |
+|---|---|
+| `aws_security_group_rule.allow_https` | ➕ create |
+| `aws_instance.bastion` | 🔄 update |
+| `aws_db_parameter_group.main` | ♻️ replace |
+
+<details><summary><b>prod-network</b> · plan output (+1 ~2 -0 ±1)</summary>
+
+```terraform
+  # aws_db_parameter_group.main must be replaced
+  ...
+```
+</details>
+
+### How to fix
+
+- **Apply the code**: open a pull request that touches `infra/prod/network` and comment `nikama apply -p prod-network` on it.
+- **Keep the live state**: change the code to match, or revert the manual change, then wait for the next drift check.
+````
+
+- `drift-github-issue-label`（デフォルト `digger`）のラベルをすべて持つ同名の
+  未解決 Issue があれば、その本文を更新します。初回検知の日時は引き継がれ、
+  前回から変更数が変わった日はその旨をコメントします。ドリフトが解消しても
+  自動では閉じません。
+- plan が失敗したプロジェクトは「Drift check failed in project: <name>」という
+  Issue を同じ方式で作成・更新します。`drift-github-issues-on-error: false` で
+  ログだけにできます。
 
 ## セキュリティ
 

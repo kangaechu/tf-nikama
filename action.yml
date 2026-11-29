@@ -91,10 +91,18 @@ inputs:
     description: "Slack incoming webhook for drift notifications"
     required: false
     default: ""
-  drift-detection-slack-notification-prefix:
+  drift-slack-notification-prefix:
     description: "Text to prepend to Slack drift and error notifications. Supports Slack mention syntax."
     required: false
     default: ""
+  drift-detection-slack-notification-prefix:
+    description: "Deprecated alias of drift-slack-notification-prefix"
+    required: false
+    default: ""
+  drift-slack-full-plan:
+    description: "Post the whole plan to Slack, split over several messages, after the summary message"
+    required: false
+    default: "false"
   drift-github-issues:
     description: "Create/update a GitHub issue per drifted project"
     required: false
@@ -103,6 +111,10 @@ inputs:
     description: "Comma-separated labels used to find and create GitHub issues for drift"
     required: false
     default: "digger"
+  drift-github-issues-on-error:
+    description: "Also create/update a GitHub issue per project whose drift check failed"
+    required: false
+    default: "true"
   block-filters:
     description: "Drift mode: comma-separated block names to include"
     required: false
@@ -211,9 +223,11 @@ runs:
         GOOGLE_STORAGE_PLAN_ARTEFACT_BUCKET: ${{ inputs.upload-plan-destination-gcp-bucket }}
         REPORTING_STRATEGY: ${{ inputs.reporting-strategy }}
         INPUT_DRIFT_DETECTION_SLACK_NOTIFICATION_URL: ${{ inputs.drift-detection-slack-notification-url }}
-        NIKAMA_DRIFT_SLACK_NOTIFICATION_PREFIX: ${{ inputs.drift-detection-slack-notification-prefix }}
+        NIKAMA_DRIFT_SLACK_NOTIFICATION_PREFIX: ${{ inputs.drift-slack-notification-prefix || inputs.drift-detection-slack-notification-prefix }}
+        NIKAMA_DRIFT_SLACK_FULL_PLAN: ${{ inputs.drift-slack-full-plan }}
         NIKAMA_DRIFT_GITHUB_ISSUES: ${{ inputs.drift-github-issues }}
         NIKAMA_DRIFT_GITHUB_ISSUE_LABEL: ${{ inputs.drift-github-issue-label }}
+        NIKAMA_DRIFT_GITHUB_ISSUES_ON_ERROR: ${{ inputs.drift-github-issues-on-error }}
       run: |
         set -euo pipefail
         # Empty inputs must be unset, not empty strings, for clap `env` handling.

@@ -148,7 +148,7 @@ jobs:
         with:
           mode: drift-detection
           drift-detection-slack-notification-url: ${{ secrets.SLACK_WEBHOOK }}
-          drift-detection-slack-notification-prefix: "<@U012AB3CD> please check the drift"
+          drift-slack-notification-prefix: "<@U012AB3CD> please check the drift"
 ```
 
 For issues, replace the two Slack lines with the following. One issue is
