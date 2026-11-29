@@ -37,6 +37,8 @@ for settings grouped by what you want to achieve see
   - [Outdated plan comments](#outdated-plan-comments)
 - [Manual runs](#manual-runs)
 - [Drift detection](#drift-detection)
+  - [Slack](#slack)
+  - [GitHub Issue](#github-issue)
 - [Security](#security)
   - [Who can run commands](#who-can-run-commands)
   - [Trusting the configuration](#trusting-the-configuration)
@@ -783,24 +785,103 @@ The top-level and per-project `drift_include_patterns` /
 `drift_exclude_patterns` are globs matched against the project's `dir`. The
 `branch` filter is not used.
 
-**The notification target** is either Slack or a GitHub issue; when both are
-configured, Slack is used. Without a target, drift mode exits with code `8`.
-
-- `drift-detection-slack-notification-url`: one message per project is sent
-  to the incoming webhook, with the plan output split to fit Slack's limit.
-  `drift-detection-slack-notification-prefix` prepends text to the message
-  and may contain mentions in the `<@U012AB3CD>` form. Projects whose plan
-  failed are reported to Slack as well.
-- `drift-github-issues: true`: one issue titled "Drift detected in project:
-  <name>" per drifted project. An open issue with that title and all the
-  labels from `drift-github-issue-label` (default `digger`) has its body
-  updated; otherwise the issue is created (`issues: write` is needed). The
-  issue is not closed automatically when the drift disappears. Failed plans
-  are only logged, not turned into issues.
-
 Drift runs use neither locks nor plan storage and read the configuration
 from the checkout regardless of `config-ref`. The exit code is `8` when any
 plan or any notification failed.
+
+**The notification target** is either Slack or a GitHub issue; when both are
+configured, Slack is used. Without a target, drift mode exits with code `8`.
+
+### Slack
+
+With `drift-detection-slack-notification-url` set to an incoming webhook,
+one message is sent per drifted project.
+
+````
+<@U012AB3CD> Please check the drift.
+:warning: *Drift detected:* `prod-network`  (+1 ~2 -0 ±1)
+*Repository:* acme/infra  ·  *Directory:* `infra/prod/network`  ·  *Workspace:* default
+
+➕ `aws_security_group_rule.allow_https`
+🔄 `aws_instance.bastion`
+♻️ `aws_db_parameter_group.main`
+
+```
+  # aws_db_parameter_group.main must be replaced
+-/+ resource "aws_db_parameter_group" "main" {
+      ~ family = "postgres15" -> "postgres16" # forces replacement
+  ...
+... (truncated)
+```
+Full plan: <https://github.com/acme/infra/actions/runs/123|Workflow run>  ·  Fix: comment `nikama apply -p prod-network` on a PR touching this project
+````
+
+- The first line is `drift-slack-notification-prefix`; it may
+  contain mentions in the `<@U012AB3CD>` form.
+- Up to 20 resources are listed and the plan is an excerpt. For the whole
+  plan, set `drift-slack-full-plan: true`: it follows this
+  message, split over several messages.
+- A project whose plan failed gets the same shape of message starting with
+  `:x: *Drift check failed:*`, with the tail of the error.
+- When at least one project drifted or failed, a last message sums up the
+  run.
+
+````
+:bar_chart: *Drift check summary:* acme/infra  —  12 projects checked
+:warning: 2 drifted: `prod-network` (+1 ~2 -0 ±1), `prod-db` (+0 ~1 -0 ±0)
+:x: 1 failed: `staging-eks`
+:white_check_mark: 9 clean
+<https://github.com/acme/infra/actions/runs/123|Workflow run>
+````
+
+### GitHub Issue
+
+With `drift-github-issues: true`, one issue titled "Drift detected in
+project: <name>" is opened per drifted project (`issues: write` is needed).
+Its body looks like this.
+
+````markdown
+## :warning: Drift detected in `prod-network`
+
+| | |
+|---|---|
+| Repository | `acme/infra` |
+| Directory | `infra/prod/network` |
+| Workspace | `default` |
+| Changes | `+1 ~2 -0 ±1` (3 resources) |
+| Last detected | 2026-11-29 00:05 UTC · [workflow run](https://github.com/acme/infra/actions/runs/123) |
+| First detected | 2026-11-27 00:04 UTC |
+
+### Plan summary
+
+| Resource | Action |
+|---|---|
+| `aws_security_group_rule.allow_https` | ➕ create |
+| `aws_instance.bastion` | 🔄 update |
+| `aws_db_parameter_group.main` | ♻️ replace |
+
+<details><summary><b>prod-network</b> · plan output (+1 ~2 -0 ±1)</summary>
+
+```terraform
+  # aws_db_parameter_group.main must be replaced
+  ...
+```
+</details>
+
+### How to fix
+
+- **Apply the code**: open a pull request that touches `infra/prod/network` and comment `nikama apply -p prod-network` on it.
+- **Keep the live state**: change the code to match, or revert the manual change, then wait for the next drift check.
+````
+
+- An open issue with that title and all the labels from
+  `drift-github-issue-label` (default `digger`) has its body updated. The
+  first detection time is kept, and a comment notes the day the change
+  counts differ from the previous check. The issue is not closed
+  automatically when the drift disappears.
+- A project whose plan failed gets an issue titled "Drift check failed in
+  project: <name>", handled the same way. `drift-github-issues-on-error:
+  false` logs failures instead.
 
 ## Security
 

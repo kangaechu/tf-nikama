@@ -145,7 +145,7 @@ jobs:
         with:
           mode: drift-detection
           drift-detection-slack-notification-url: ${{ secrets.SLACK_WEBHOOK }}
-          drift-detection-slack-notification-prefix: "<@U012AB3CD> ドリフトを確認してください"
+          drift-slack-notification-prefix: "<@U012AB3CD> ドリフトを確認してください"
 ```
 
 Issue にする場合は Slack の 2 行の代わりに次を指定します。ドリフトしたプロジェクト
