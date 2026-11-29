@@ -108,7 +108,7 @@ statuses** の read and write（ドリフト検知を Issue に出すなら **Is
           private-key: ${{ secrets.NIKAMA_APP_PRIVATE_KEY }}
       - uses: actions/checkout@v7
         # ...
-      - uses: kangaechu/tf-nikama@v0.10.0
+      - uses: kangaechu/tf-nikama@v0.11.0
         with:
           github-token: ${{ steps.app-token.outputs.token }}
           # ...
@@ -141,7 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # ... Terraform とクラウド認証のステップはクイックスタートと同じ ...
-      - uses: kangaechu/tf-nikama@v0.10.0
+      - uses: kangaechu/tf-nikama@v0.11.0
         with:
           mode: drift-detection
           drift-detection-slack-notification-url: ${{ secrets.SLACK_WEBHOOK }}
@@ -195,7 +195,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # ... Terraform とクラウド認証のステップはクイックスタートと同じ ...
-      - uses: kangaechu/tf-nikama@v0.10.0
+      - uses: kangaechu/tf-nikama@v0.11.0
         with:
           mode: manual
           command: ${{ inputs.command }}
@@ -419,7 +419,7 @@ projects:
 `s3:ListBucket` だけです。
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.10.0
+      - uses: kangaechu/tf-nikama@v0.11.0
         with:
           lock-provider: s3
           aws-lock-bucket: my-plan-bucket
@@ -440,7 +440,7 @@ Cloud Storage のバケットに置きます。サービスアカウントには
         with:
           workload_identity_provider: projects/123456789012/locations/global/workloadIdentityPools/github/providers/github
           service_account: nikama@my-project.iam.gserviceaccount.com
-      - uses: kangaechu/tf-nikama@v0.10.0
+      - uses: kangaechu/tf-nikama@v0.11.0
         with:
           lock-provider: gcp
           google-lock-bucket: my-lock-bucket
@@ -479,7 +479,7 @@ PR が持ち込む `nikama.yml`、`run:` ステップ、プロバイダをジョ
 限定します。
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.10.0
+      - uses: kangaechu/tf-nikama@v0.11.0
         with:
           config-ref: default
           allow-run-steps: "false"
