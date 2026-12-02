@@ -1,7 +1,8 @@
 //! Interpretation of `terraform show -json` plans and apply output.
 
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlanSummary {
@@ -12,18 +13,30 @@ pub struct PlanSummary {
     /// Resources brought under management by `import` blocks. An import may
     /// also carry an update, which is counted in `update` as well.
     pub import: u32,
+    /// Resources removed from state without destroying the remote object.
+    pub forget: u32,
     pub output_changes: u32,
     /// Per-resource rows: (address, action label).
     pub rows: Vec<(String, String)>,
+    pub drift: Vec<ResourceDrift>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResourceDrift {
+    address: String,
+    action: &'static str,
+    attributes: Vec<String>,
 }
 
 impl PlanSummary {
+    /// Whether there are any planned actions. Observed drift is informational.
     pub fn is_empty(&self) -> bool {
         self.create == 0
             && self.update == 0
             && self.delete == 0
             && self.replace == 0
             && self.import == 0
+            && self.forget == 0
             && self.output_changes == 0
     }
     pub fn short(&self) -> String {
@@ -34,7 +47,25 @@ impl PlanSummary {
         if self.import > 0 {
             s.push_str(&format!(" ↓{}", self.import));
         }
+        if self.forget > 0 {
+            s.push_str(&format!(" forget {}", self.forget));
+        }
+        if !self.drift.is_empty() {
+            s.push_str(&format!(" drift {}", self.drift.len()));
+        }
         s
+    }
+
+    pub fn drift_output(&self) -> String {
+        let mut out = String::new();
+        for drift in &self.drift {
+            let address = drift.address.replace(['\r', '\n'], " ");
+            out.push_str(&format!("{}: {}\n", address, drift.action));
+            for attribute in &drift.attributes {
+                out.push_str(&format!("  {}\n", attribute));
+            }
+        }
+        out
     }
 }
 
@@ -52,6 +83,8 @@ struct TfPlan {
     #[serde(default)]
     resource_changes: Vec<ResourceChange>,
     #[serde(default)]
+    resource_drift: Vec<DriftChange>,
+    #[serde(default)]
     output_changes: BTreeMap<String, Change>,
 }
 
@@ -67,7 +100,25 @@ struct Change {
     actions: Vec<String>,
     /// Present when the resource is being imported (`import` block).
     #[serde(default)]
-    importing: Option<serde_json::Value>,
+    importing: Option<Value>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DriftChange {
+    address: String,
+    change: DriftValues,
+}
+
+#[derive(Debug, Deserialize)]
+struct DriftValues {
+    #[serde(default)]
+    actions: Vec<String>,
+    #[serde(default)]
+    before: Value,
+    #[serde(default)]
+    after: Value,
+    before_sensitive: Option<Value>,
+    after_sensitive: Option<Value>,
 }
 
 fn classify(actions: &[String]) -> Option<&'static str> {
@@ -79,6 +130,8 @@ fn classify(actions: &[String]) -> Option<&'static str> {
         ["update"] => Some("update"),
         ["delete"] => Some("delete"),
         ["delete", "create"] | ["create", "delete"] => Some("replace"),
+        ["forget"] => Some("forget"),
+        ["forget", "create"] | ["create", "forget"] => Some("forget+create"),
         _ => Some("update"),
     }
 }
@@ -95,6 +148,11 @@ pub fn plan_summary_from_json(json: &str) -> Result<PlanSummary, serde_json::Err
                 "update" => s.update += 1,
                 "delete" => s.delete += 1,
                 "replace" => s.replace += 1,
+                "forget" => s.forget += 1,
+                "forget+create" => {
+                    s.forget += 1;
+                    s.create += 1;
+                }
                 _ => {}
             }
         }
@@ -110,12 +168,63 @@ pub fn plan_summary_from_json(json: &str) -> Result<PlanSummary, serde_json::Err
         };
         s.rows.push((rc.address.clone(), label));
     }
+    for rc in plan.resource_drift {
+        if let Some(action) = classify(&rc.change.actions) {
+            s.drift.push(ResourceDrift {
+                address: rc.address,
+                action,
+                attributes: drift_attributes(&rc.change),
+            });
+        }
+    }
     for c in plan.output_changes.values() {
         if classify(&c.actions).is_some() {
             s.output_changes += 1;
         }
     }
     Ok(s)
+}
+
+fn drift_attributes(change: &DriftValues) -> Vec<String> {
+    let (Some(before), Some(after)) = (change.before.as_object(), change.after.as_object()) else {
+        return Vec::new();
+    };
+    let names: BTreeSet<_> = before.keys().chain(after.keys()).collect();
+    names
+        .into_iter()
+        .filter_map(|name| {
+            let (old, new) = (before.get(name), after.get(name));
+            if old == new {
+                return None;
+            }
+            let name_display = Value::String(name.clone()).to_string();
+            if known_non_sensitive(change.before_sensitive.as_ref(), name)
+                && known_non_sensitive(change.after_sensitive.as_ref(), name)
+            {
+                if let (Some(old), Some(new)) = (scalar_drift_value(old), scalar_drift_value(new)) {
+                    return Some(format!("{name_display}: {old} → {new}"));
+                }
+            }
+            Some(format!("{name_display} changed"))
+        })
+        .collect()
+}
+
+fn known_non_sensitive(sensitive: Option<&Value>, name: &str) -> bool {
+    match sensitive {
+        Some(Value::Bool(false)) => true,
+        Some(Value::Object(fields)) => matches!(fields.get(name), None | Some(Value::Bool(false))),
+        _ => false,
+    }
+}
+
+fn scalar_drift_value(value: Option<&Value>) -> Option<String> {
+    // Terraform can mark individual descendants of complex values as sensitive.
+    match value {
+        Some(Value::Array(_) | Value::Object(_)) => None,
+        Some(value) => Some(value.to_string()),
+        None => Some("(absent)".to_string()),
+    }
 }
 
 /// Make a resource address safe inside a Markdown table cell: `|` splits
@@ -139,6 +248,7 @@ pub fn plan_summary_table(summary: &PlanSummary) -> String {
                 "delete" => "❌ delete",
                 "replace" => "♻️ replace",
                 "import" => "📥 import",
+                "forget" => "forget (remove from state)",
                 other => other,
             })
             .collect();
@@ -249,6 +359,55 @@ mod tests {
         assert!(table.contains("| `aws_iam_role.a` | 📥 import |"));
         assert!(table.contains("| `aws_iam_role.b` | 📥 import, 🔄 update |"));
         assert!(!table.contains("aws_iam_role.c"));
+    }
+
+    #[test]
+    fn counts_state_removals_without_counting_updates_or_deletions() {
+        let s = plan_summary_from_json(
+            r#"{"resource_changes": [{"address":"github_repository.docs","change":{"actions":["forget"]}}]}"#,
+        )
+        .unwrap();
+
+        assert_eq!(s.short(), "+0 ~0 -0 ±0 forget 1");
+        assert!(!s.is_empty());
+        assert!(plan_summary_table(&s)
+            .contains("| `github_repository.docs` | forget (remove from state) |"));
+
+        for actions in [r#"["forget","create"]"#, r#"["create","forget"]"#] {
+            let json = format!(
+                r#"{{"resource_changes": [{{"address":"example","change":{{"actions":{actions}}}}}]}}"#
+            );
+            let s = plan_summary_from_json(&json).unwrap();
+            assert_eq!(s.short(), "+1 ~0 -0 ±0 forget 1");
+        }
+    }
+
+    #[test]
+    fn reports_drift_separately_and_hides_sensitive_values() {
+        let json = r#"{
+          "resource_changes": [
+            {"address": "github_team_repository.docs", "change": {"actions": ["update"]}}
+          ],
+          "resource_drift": [
+            {"address": "github_team_repository.docs", "change": {
+              "actions": ["update"],
+              "before": {"permission":"write","token":"old-secret","settings":{"token":"nested-old-secret"}},
+              "after": {"permission":"admin","token":"new-secret","settings":{"token":"nested-new-secret"}},
+              "before_sensitive": {},
+              "after_sensitive": {"token":true,"settings":{"token":true}}
+            }},
+            {"address": "github_repository.docs", "change": {"actions": ["delete"]}}
+          ]
+        }"#;
+        let s = plan_summary_from_json(json).unwrap();
+
+        assert_eq!(s.short(), "+0 ~1 -0 ±0 drift 2");
+        assert_eq!(s.rows.len(), 1);
+        let drift = s.drift_output();
+        assert!(drift.contains("github_team_repository.docs: update"));
+        assert!(drift.contains(r#""permission": "write" → "admin""#));
+        assert!(drift.contains("github_repository.docs: delete"));
+        assert!(!drift.contains("secret"));
     }
 
     #[test]
