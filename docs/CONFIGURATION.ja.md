@@ -524,7 +524,7 @@ PR ロックと plan ファイルは自分のクラウドアカウントに置�
 ください。
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.11.0
+      - uses: kangaechu/tf-nikama@v0.12.0
         with:
           lock-provider: aws            # デフォルトなので省略可
           upload-plan-destination: aws
@@ -540,7 +540,7 @@ PR ロックと plan ファイルは自分のクラウドアカウントに置�
 ロックバケットは plan バケットと兼用できます。
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.11.0
+      - uses: kangaechu/tf-nikama@v0.12.0
         with:
           lock-provider: s3
           aws-lock-bucket: my-lock-bucket
@@ -559,7 +559,7 @@ Cloud Storage のバケットにします。サービスアカウントには両
 `gcp` プロバイダと互換性があります。
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.11.0
+      - uses: kangaechu/tf-nikama@v0.12.0
         with:
           lock-provider: gcp
           google-lock-bucket: my-lock-bucket
@@ -882,7 +882,7 @@ README のクイックスタートの `if:` ガードは、リポジトリ外か
   含むものを拒否します。
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.11.0
+      - uses: kangaechu/tf-nikama@v0.12.0
         with:
           config-ref: default
           allow-run-steps: "false"
@@ -896,7 +896,7 @@ README のクイックスタートの `if:` ガードは、リポジトリ外か
 インストールできるものを制限します:
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.11.0
+      - uses: kangaechu/tf-nikama@v0.12.0
         with:
           allowed-providers: "hashicorp/aws, hashicorp/random, app.terraform.io/myorg/*"
 ```
