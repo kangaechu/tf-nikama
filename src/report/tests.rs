@@ -390,10 +390,7 @@ fn drift_summary() -> PlanSummary {
     PlanSummary {
         create: 1,
         update: 2,
-        delete: 0,
         replace: 1,
-        import: 0,
-        output_changes: 0,
         rows: vec![
             (
                 "aws_security_group_rule.allow_https".into(),
@@ -403,6 +400,7 @@ fn drift_summary() -> PlanSummary {
             ("aws_route_table.private".into(), "update".into()),
             ("aws_db_parameter_group.main".into(), "replace".into()),
         ],
+        ..Default::default()
     }
 }
 
