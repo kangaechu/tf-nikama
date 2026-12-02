@@ -553,7 +553,7 @@ rather not grant `CreateTable`, create the table yourself: partition key `PK`
 (string), sort key `SK` (string), on-demand capacity.
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.11.0
+      - uses: kangaechu/tf-nikama@v0.12.0
         with:
           lock-provider: aws            # the default, may be omitted
           upload-plan-destination: aws
@@ -569,7 +569,7 @@ take the same project. The role needs `s3:PutObject`, `s3:GetObject`,
 plan bucket.
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.11.0
+      - uses: kangaechu/tf-nikama@v0.12.0
         with:
           lock-provider: s3
           aws-lock-bucket: my-lock-bucket
@@ -588,7 +588,7 @@ the action at Cloud Storage buckets. The service account needs
 compatible with Digger's `gcp` providers.
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.11.0
+      - uses: kangaechu/tf-nikama@v0.12.0
         with:
           lock-provider: gcp
           google-lock-bucket: my-lock-bucket
@@ -921,7 +921,7 @@ is the pull request's own version. Two inputs tighten that:
   step, from whichever source it was read.
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.11.0
+      - uses: kangaechu/tf-nikama@v0.12.0
         with:
           config-ref: default
           allow-run-steps: "false"
@@ -935,7 +935,7 @@ runs code of its choosing with the job's credentials. `allowed-providers`
 limits what can be installed:
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.11.0
+      - uses: kangaechu/tf-nikama@v0.12.0
         with:
           allowed-providers: "hashicorp/aws, hashicorp/random, app.terraform.io/myorg/*"
 ```
