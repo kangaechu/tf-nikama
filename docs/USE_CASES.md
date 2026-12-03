@@ -13,6 +13,7 @@ and input is listed in [PARAMETERS.md](PARAMETERS.md).
 - [Require a review before apply](#require-a-review-before-apply)
 - [Merge automatically after a successful apply](#merge-automatically-after-a-successful-apply)
 - [Detect drift on a schedule and get notified](#detect-drift-on-a-schedule-and-get-notified)
+  - [Cache Terraform providers](#cache-terraform-providers)
 - [Run plan / apply / destroy by hand](#run-plan--apply--destroy-by-hand)
 - [Use `-target` / `-replace` from a comment](#use--target---replace-from-a-comment)
 
@@ -170,6 +171,38 @@ projects:
 ```
 
 How it works: [Drift detection](CONFIGURATION.md#drift-detection)
+
+### Cache Terraform providers
+
+When several projects use the same provider version, a shared cache cuts down
+on repeated downloads. Use `actions/cache` to save the provider directory and
+reuse it on later runs.
+
+Add the two cache steps after checkout and Terraform setup, before nikama.
+Set `TF_PLUGIN_CACHE_DIR` in the existing nikama step's `env`.
+
+```yaml
+- name: Cache Terraform providers
+  uses: actions/cache@v6.1.0
+  with:
+    path: ${{ runner.temp }}/terraform-provider-cache
+    key: terraform-drift-providers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.terraform-version', '**/.terraform.lock.hcl') }}
+
+- name: Create Terraform provider cache directory
+  run: mkdir -p "$RUNNER_TEMP/terraform-provider-cache"
+
+- uses: kangaechu/tf-nikama@v0.12.0
+  with:
+    mode: drift-detection
+    # Keep your existing notification settings here
+  env:
+    TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/terraform-provider-cache
+```
+
+Commit `.terraform-version` and each project's `.terraform.lock.hcl` for this
+example. If you manage the Terraform version elsewhere, include that version
+in the cache key. Nikama runs `init` one at a time to avoid concurrent writes
+to the cache. `plan` can still run in parallel.
 
 ## Run plan / apply / destroy by hand
 
