@@ -13,6 +13,7 @@
 - [apply の前にレビュー承認を必須にする](#apply-の前にレビュー承認を必須にする)
 - [apply が成功したら自動でマージする](#apply-が成功したら自動でマージする)
 - [ドリフトを定期的に検知して通知する](#ドリフトを定期的に検知して通知する)
+  - [Terraform プロバイダをキャッシュする](#terraform-プロバイダをキャッシュする)
 - [手動で plan / apply / destroy する](#手動で-plan--apply--destroy-する)
 - [コメントから `-target` / `-replace` を使う](#コメントから--target---replace-を使う)
 
@@ -167,6 +168,38 @@ projects:
 ```
 
 仕組み: [ドリフト検知](CONFIGURATION.ja.md#ドリフト検知)
+
+### Terraform プロバイダをキャッシュする
+
+複数のプロジェクトが同じバージョンのプロバイダを使う場合は、キャッシュを共有すると
+ダウンロードの重複を減らせます。`actions/cache` でプロバイダ用のディレクトリを保存すると、
+次の実行でも再利用できます。
+
+チェックアウトと Terraform のセットアップの後、nikama の前にキャッシュの 2 ステップを
+追加します。既存の nikama ステップの `env` に `TF_PLUGIN_CACHE_DIR` を設定してください。
+
+```yaml
+- name: Cache Terraform providers
+  uses: actions/cache@v6.1.0
+  with:
+    path: ${{ runner.temp }}/terraform-provider-cache
+    key: terraform-drift-providers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.terraform-version', '**/.terraform.lock.hcl') }}
+
+- name: Create Terraform provider cache directory
+  run: mkdir -p "$RUNNER_TEMP/terraform-provider-cache"
+
+- uses: kangaechu/tf-nikama@v0.12.0
+  with:
+    mode: drift-detection
+    # 既存の通知設定をここに残す
+  env:
+    TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/terraform-provider-cache
+```
+
+この例では `.terraform-version` と各プロジェクトの `.terraform.lock.hcl` をコミットして
+おきます。Terraform のバージョンを別の場所で管理している場合は、その値をキャッシュキーに
+含めてください。nikama はキャッシュへの同時書き込みを避けるために `init` を 1 つずつ
+実行します。`plan` は並列で実行できます。
 
 ## 手動で plan / apply / destroy する
 
