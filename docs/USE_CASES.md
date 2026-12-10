@@ -111,7 +111,7 @@ read and write (and **Issues** if drift detection reports to issues).
           private-key: ${{ secrets.NIKAMA_APP_PRIVATE_KEY }}
       - uses: actions/checkout@v7
         # ...
-      - uses: kangaechu/tf-nikama@v0.12.0
+      - uses: kangaechu/tf-nikama@v0.13.0
         with:
           github-token: ${{ steps.app-token.outputs.token }}
           # ...
@@ -145,7 +145,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # ... the Terraform and cloud credential steps from the quick start ...
-      - uses: kangaechu/tf-nikama@v0.12.0
+      - uses: kangaechu/tf-nikama@v0.13.0
         with:
           mode: drift-detection
           drift-detection-slack-notification-url: ${{ secrets.SLACK_WEBHOOK }}
@@ -191,7 +191,7 @@ Set `TF_PLUGIN_CACHE_DIR` in the existing nikama step's `env`.
 - name: Create Terraform provider cache directory
   run: mkdir -p "$RUNNER_TEMP/terraform-provider-cache"
 
-- uses: kangaechu/tf-nikama@v0.12.0
+- uses: kangaechu/tf-nikama@v0.13.0
   with:
     mode: drift-detection
     # Keep your existing notification settings here
@@ -231,7 +231,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # ... the Terraform and cloud credential steps from the quick start ...
-      - uses: kangaechu/tf-nikama@v0.12.0
+      - uses: kangaechu/tf-nikama@v0.13.0
         with:
           mode: manual
           command: ${{ inputs.command }}
@@ -458,7 +458,7 @@ needs `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and `s3:ListBucket`
 on the bucket.
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.12.0
+      - uses: kangaechu/tf-nikama@v0.13.0
         with:
           lock-provider: s3
           aws-lock-bucket: my-plan-bucket
@@ -480,7 +480,7 @@ locks and plans in Cloud Storage buckets. The service account needs
         with:
           workload_identity_provider: projects/123456789012/locations/global/workloadIdentityPools/github/providers/github
           service_account: nikama@my-project.iam.gserviceaccount.com
-      - uses: kangaechu/tf-nikama@v0.12.0
+      - uses: kangaechu/tf-nikama@v0.13.0
         with:
           lock-provider: gcp
           google-lock-bucket: my-lock-bucket
@@ -520,7 +520,7 @@ the job's credentials, read the configuration from the default branch and
 restrict providers to an allowlist.
 
 ```yaml
-      - uses: kangaechu/tf-nikama@v0.12.0
+      - uses: kangaechu/tf-nikama@v0.13.0
         with:
           config-ref: default
           allow-run-steps: "false"
