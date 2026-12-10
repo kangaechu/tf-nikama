@@ -735,7 +735,7 @@ unchanged.
 In `comment.mode: single` and `per_project`, a completed plan run collapses
 older plan comments as **outdated** after publishing its final report. Every
 project recorded in an older comment must have a successful replacement plan
-(`changes` or `no changes`) in the new run. A partial re-plan keeps comments
+(`changes`, `state only` or `no changes`) in the new run. A partial re-plan keeps comments
 that still contain results for other projects. Split comments are treated as
 one report scope; per-project comments can be hidden independently.
 

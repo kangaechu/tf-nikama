@@ -126,8 +126,10 @@ pub async fn run_job(ctx: &RunContext, mut job: Job) -> JobResult {
                 let row = r.row_mut(&n);
                 row.status = if p.is_empty() {
                     RowStatus::NoChanges
-                } else {
+                } else if p.summary.affects_resources() {
                     RowStatus::Changes
+                } else {
+                    RowStatus::StateOnly
                 };
                 row.summary_table = Some(plan_summary_table(&p.summary));
                 row.plan_summary = Some(p.summary.clone());
