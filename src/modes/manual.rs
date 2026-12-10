@@ -79,10 +79,6 @@ pub async fn run(env: &Env, config: Arc<Config>, actor: &str, namespace: &str) -
             if !table.is_empty() {
                 println!("{}", table);
             }
-            let drift = p.summary.drift_output();
-            if !drift.is_empty() {
-                println!("Changes detected outside Terraform\n{}", drift);
-            }
             exit::OK
         }
         Ok(Outcome::Apply(a)) | Ok(Outcome::Destroy(a)) => {
