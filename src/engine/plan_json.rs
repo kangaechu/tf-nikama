@@ -15,6 +15,9 @@ pub struct PlanSummary {
     pub import: u32,
     /// Resources removed from state without destroying the remote object.
     pub forget: u32,
+    /// Resources renamed in state by `moved` blocks. A move may also carry
+    /// an update, which is counted in `update` as well.
+    pub moved: u32,
     pub output_changes: u32,
     /// Per-resource rows: (address, action label).
     pub rows: Vec<(String, String)>,
@@ -29,7 +32,14 @@ impl PlanSummary {
             && self.replace == 0
             && self.import == 0
             && self.forget == 0
+            && self.moved == 0
             && self.output_changes == 0
+    }
+
+    /// Whether applying the plan touches real objects. Imports, moves, state
+    /// removals and output changes only rewrite the state.
+    pub fn affects_resources(&self) -> bool {
+        self.create > 0 || self.update > 0 || self.delete > 0 || self.replace > 0
     }
     pub fn short(&self) -> String {
         let mut s = format!(
@@ -41,6 +51,9 @@ impl PlanSummary {
         }
         if self.forget > 0 {
             s.push_str(&format!(" forget {}", self.forget));
+        }
+        if self.moved > 0 {
+            s.push_str(&format!(" moved {}", self.moved));
         }
         s
     }
@@ -66,6 +79,9 @@ struct TfPlan {
 #[derive(Debug, Deserialize)]
 struct ResourceChange {
     address: String,
+    /// Present when the resource was renamed by a `moved` block.
+    #[serde(default)]
+    previous_address: Option<String>,
     change: Change,
 }
 
@@ -117,13 +133,29 @@ pub fn plan_summary_from_json(json: &str) -> Result<PlanSummary, serde_json::Err
         if importing {
             s.import += 1;
         }
-        let label = match (importing, kind) {
-            (true, None) => "import".to_string(),
-            (true, Some(k)) => format!("import+{}", k),
-            (false, Some(k)) => k.to_string(),
-            (false, None) => continue,
+        let moved_from = rc
+            .previous_address
+            .as_deref()
+            .filter(|prev| *prev != rc.address);
+        if moved_from.is_some() {
+            s.moved += 1;
+        }
+        let mut parts: Vec<&str> = Vec::new();
+        if importing {
+            parts.push("import");
+        }
+        if moved_from.is_some() {
+            parts.push("moved");
+        }
+        parts.extend(kind);
+        if parts.is_empty() {
+            continue;
+        }
+        let address = match moved_from {
+            Some(prev) => format!("{} → {}", prev, rc.address),
+            None => rc.address.clone(),
         };
-        s.rows.push((rc.address.clone(), label));
+        s.rows.push((address, parts.join("+")));
     }
     for c in plan.output_changes.values() {
         if classify(&c.actions).is_some() {
@@ -155,6 +187,7 @@ pub fn plan_summary_table(summary: &PlanSummary) -> String {
                 "replace" => "♻️ replace",
                 "import" => "📥 import",
                 "forget" => "forget (remove from state)",
+                "moved" => "📦 moved",
                 other => other,
             })
             .collect();
@@ -286,6 +319,54 @@ mod tests {
             let s = plan_summary_from_json(&json).unwrap();
             assert_eq!(s.short(), "+1 ~0 -0 ±0 forget 1");
         }
+    }
+
+    #[test]
+    fn counts_moves_as_state_only_changes() {
+        let json = r#"{
+          "resource_changes": [
+            {"address": "aws_s3_bucket.new", "previous_address": "aws_s3_bucket.old", "change": {"actions": ["no-op"]}},
+            {"address": "aws_s3_bucket.same", "previous_address": "aws_s3_bucket.same", "change": {"actions": ["no-op"]}},
+            {"address": "module.b.aws_instance.x", "previous_address": "module.a.aws_instance.x", "change": {"actions": ["update"]}}
+          ]
+        }"#;
+        let s = plan_summary_from_json(json).unwrap();
+        assert_eq!((s.moved, s.update), (2, 1));
+        assert!(!s.is_empty());
+        assert!(s.affects_resources());
+        assert_eq!(s.short(), "+0 ~1 -0 ±0 moved 2");
+        let table = plan_summary_table(&s);
+        assert!(table.contains("| `aws_s3_bucket.old → aws_s3_bucket.new` | 📦 moved |"));
+        assert!(table.contains(
+            "| `module.a.aws_instance.x → module.b.aws_instance.x` | 📦 moved, 🔄 update |"
+        ));
+        assert!(!table.contains("aws_s3_bucket.same"));
+
+        let only_moves = plan_summary_from_json(
+            r#"{"resource_changes": [{"address": "b", "previous_address": "a", "change": {"actions": ["no-op"]}}]}"#,
+        )
+        .unwrap();
+        assert!(!only_moves.is_empty());
+        assert!(!only_moves.affects_resources());
+    }
+
+    #[test]
+    fn state_only_plans_do_not_affect_resources() {
+        let json = r#"{
+          "resource_changes": [
+            {"address": "aws_iam_role.a", "change": {"actions": ["no-op"], "importing": {"id": "a"}}},
+            {"address": "github_repository.docs", "change": {"actions": ["forget"]}}
+          ],
+          "output_changes": {"x": {"actions": ["update"]}}
+        }"#;
+        let s = plan_summary_from_json(json).unwrap();
+        assert!(!s.is_empty());
+        assert!(!s.affects_resources());
+        let with_update = plan_summary_from_json(
+            r#"{"resource_changes": [{"address": "aws_iam_role.b", "change": {"actions": ["update"], "importing": {"id": "b"}}}]}"#,
+        )
+        .unwrap();
+        assert!(with_update.affects_resources());
     }
 
     #[test]

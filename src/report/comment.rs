@@ -11,6 +11,9 @@ pub enum RowStatus {
     Pending,
     Running,
     NoChanges,
+    /// Planned actions only rewrite the state (imports, moves, state
+    /// removals, outputs); no real object is created, changed or destroyed.
+    StateOnly,
     Changes,
     Applied,
     Destroyed,
@@ -29,6 +32,7 @@ impl RowStatus {
             RowStatus::Running => "🔄 running".into(),
             RowStatus::NoChanges => "✅ no changes".into(),
             RowStatus::Changes => "🟡 changes".into(),
+            RowStatus::StateOnly => "🔵 state only".into(),
             RowStatus::Applied => "✅ applied".into(),
             RowStatus::Destroyed => "💥 destroyed".into(),
             RowStatus::Locked => "🔒 locked".into(),
@@ -197,6 +201,8 @@ impl RunReport {
         });
         let with_forget = !is_apply
             && visible().any(|row| row.plan_summary.as_ref().is_some_and(|p| p.forget > 0));
+        let with_moved = !is_apply
+            && visible().any(|row| row.plan_summary.as_ref().is_some_and(|p| p.moved > 0));
         let mut s = String::new();
         let mut cols: Vec<&str> = if is_apply {
             vec!["+", "~", "-"]
@@ -208,6 +214,9 @@ impl RunReport {
         }
         if with_forget {
             cols.push("Remove from state");
+        }
+        if with_moved {
+            cols.push("Moved");
         }
         s.push_str(&format!("| Project | Status | {} |\n", cols.join(" | ")));
         s.push_str(&format!("|---|---|{}\n", "---|".repeat(cols.len())));
@@ -232,6 +241,9 @@ impl RunReport {
                         }
                         if with_forget {
                             v.push(p.forget);
+                        }
+                        if with_moved {
+                            v.push(p.moved);
                         }
                         v.iter().map(u32::to_string).collect()
                     })
@@ -406,21 +418,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shows_state_removals_when_hiding_empty_plans() {
+    fn shows_state_only_plans_when_hiding_empty_plans() {
         let mut r = report();
         r.rows.clear();
         r.show_empty_plans = ShowEmptyPlans::Hide;
         let row = r.row_mut("deleted");
-        row.status = RowStatus::Changes;
+        row.status = RowStatus::StateOnly;
         row.plan_summary = Some(PlanSummary {
             forget: 7,
+            ..Default::default()
+        });
+        let row = r.row_mut("renamed");
+        row.status = RowStatus::StateOnly;
+        row.plan_summary = Some(PlanSummary {
+            moved: 2,
             ..Default::default()
         });
         r.row_mut("empty").status = RowStatus::NoChanges;
 
         let body = &r.render()[0];
-        assert!(body.contains("| ± | Remove from state |"));
-        assert!(body.contains("| deleted | 🟡 changes | 0 | 0 | 0 | 0 | 7 |"));
+        assert!(body.contains("| ± | Remove from state | Moved |"));
+        assert!(body.contains("| deleted | 🔵 state only | 0 | 0 | 0 | 0 | 7 | 0 |"));
+        assert!(body.contains("| renamed | 🔵 state only | 0 | 0 | 0 | 0 | 0 | 2 |"));
         assert!(!body.contains("| empty |"));
     }
 

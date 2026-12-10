@@ -227,10 +227,12 @@ fn superseded(body: &str, report: &RunReport) -> bool {
     scope.command == "plan"
         && !scope.projects.is_empty()
         && scope.projects.iter().all(|name| {
-            report
-                .rows
-                .get(name)
-                .is_some_and(|row| matches!(row.status, RowStatus::Changes | RowStatus::NoChanges))
+            report.rows.get(name).is_some_and(|row| {
+                matches!(
+                    row.status,
+                    RowStatus::Changes | RowStatus::StateOnly | RowStatus::NoChanges
+                )
+            })
         })
 }
 

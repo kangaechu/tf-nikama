@@ -146,6 +146,7 @@ fn slack_rows(summary: &PlanSummary, max: usize) -> String {
                 "replace" => "♻️",
                 "import" => "📥",
                 "forget" => "📤",
+                "moved" => "📦",
                 other => other,
             })
             .collect();
