@@ -10,8 +10,6 @@ mod runner;
 mod tests;
 
 pub use exec::{ApplyResult, ExecError, JobExecutor, PlanResult};
-#[cfg(test)]
-pub(crate) use plan_json::plan_summary_from_json;
 pub use plan_json::{plan_summary_table, ApplySummary, PlanSummary};
 pub use runner::IacTool;
 

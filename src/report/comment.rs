@@ -82,12 +82,6 @@ impl ProjectRow {
             additional_output: None,
         }
     }
-
-    fn has_drift(&self) -> bool {
-        self.plan_summary
-            .as_ref()
-            .is_some_and(|plan| !plan.drift.is_empty())
-    }
 }
 
 pub(crate) fn format_time(
@@ -189,8 +183,7 @@ impl RunReport {
         let visible = || {
             self.rows.values().filter(|row| {
                 !(self.show_empty_plans == ShowEmptyPlans::Hide
-                    && row.status == RowStatus::NoChanges
-                    && !row.has_drift())
+                    && row.status == RowStatus::NoChanges)
             })
         };
         // The import column is only shown when some project imports a
@@ -204,7 +197,6 @@ impl RunReport {
         });
         let with_forget = !is_apply
             && visible().any(|row| row.plan_summary.as_ref().is_some_and(|p| p.forget > 0));
-        let with_drift = !is_apply && visible().any(ProjectRow::has_drift);
         let mut s = String::new();
         let mut cols: Vec<&str> = if is_apply {
             vec!["+", "~", "-"]
@@ -216,9 +208,6 @@ impl RunReport {
         }
         if with_forget {
             cols.push("Remove from state");
-        }
-        if with_drift {
-            cols.push("External drift");
         }
         s.push_str(&format!("| Project | Status | {} |\n", cols.join(" | ")));
         s.push_str(&format!("|---|---|{}\n", "---|".repeat(cols.len())));
@@ -244,24 +233,15 @@ impl RunReport {
                         if with_forget {
                             v.push(p.forget);
                         }
-                        let mut cells: Vec<_> = v.iter().map(u32::to_string).collect();
-                        if with_drift {
-                            cells.push(p.drift.len().to_string());
-                        }
-                        cells
+                        v.iter().map(u32::to_string).collect()
                     })
                     .unwrap_or_default()
             };
             cells.resize(cols.len(), String::new());
-            let status = if !is_apply && row.status == RowStatus::NoChanges && row.has_drift() {
-                "✅ no planned changes".into()
-            } else {
-                row.status.label()
-            };
             s.push_str(&format!(
                 "| {} | {} | {} |\n",
                 row.name,
-                status,
+                row.status.label(),
                 cells.join(" | ")
             ));
         }
@@ -308,18 +288,10 @@ impl RunReport {
             DetailKind::Plan | DetailKind::Apply => "terraform",
             DetailKind::Error => "",
         };
-        let mut s = format!("<details><summary>{}</summary>\n", title);
-        if let Some(plan) = &row.plan_summary {
-            let drift = plan.drift_output();
-            if !drift.is_empty() {
-                s.push_str(&format!(
-                    "\n<details><summary>Changes detected outside Terraform ({})</summary>\n\n```text\n{}\n```\n\n</details>\n",
-                    plan.drift.len(),
-                    truncate_chars(drift.trim_end(), 4000, "\n... (truncated)")
-                ));
-            }
-        }
-        s.push_str(&format!("\n```{}\n{}\n```\n", lang, body));
+        let mut s = format!(
+            "<details><summary>{}</summary>\n\n```{}\n{}\n```\n",
+            title, lang, body
+        );
         if let Some(table) = &row.summary_table {
             let title = match kind {
                 DetailKind::Plan => Some("plan summary"),
@@ -358,8 +330,7 @@ impl RunReport {
             .filter(|r| r.detail.is_some())
             .filter(|r| {
                 !(r.status == RowStatus::NoChanges
-                    && self.show_empty_plans != ShowEmptyPlans::Details
-                    && !r.has_drift())
+                    && self.show_empty_plans != ShowEmptyPlans::Details)
             })
             .collect();
         // Each project gets an equal share of the budget, but never less than
@@ -433,10 +404,9 @@ impl RunReport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::plan_summary_from_json;
 
     #[test]
-    fn shows_state_removals_and_drift_even_when_hiding_empty_plans() {
+    fn shows_state_removals_when_hiding_empty_plans() {
         let mut r = report();
         r.rows.clear();
         r.show_empty_plans = ShowEmptyPlans::Hide;
@@ -446,24 +416,11 @@ mod tests {
             forget: 7,
             ..Default::default()
         });
-        let row = r.row_mut("accepted");
-        row.status = RowStatus::NoChanges;
-        row.detail_kind = Some(DetailKind::Plan);
-        row.detail = Some("No changes.".into());
-        let plan = plan_summary_from_json(
-            r#"{"resource_drift": [{"address": "github_team_repository.docs", "change": {"actions": ["update"]}}]}"#,
-        )
-        .unwrap();
-        assert!(plan.is_empty());
-        row.plan_summary = Some(plan);
         r.row_mut("empty").status = RowStatus::NoChanges;
 
         let body = &r.render()[0];
-        assert!(body.contains("| ± | Remove from state | External drift |"));
-        assert!(body.contains("| deleted | 🟡 changes | 0 | 0 | 0 | 0 | 7 | 0 |"));
-        assert!(body.contains("| accepted | ✅ no planned changes | 0 | 0 | 0 | 0 | 0 | 1 |"));
-        assert!(body.contains("Changes detected outside Terraform (1)"));
-        assert!(body.contains("github_team_repository.docs: update"));
+        assert!(body.contains("| ± | Remove from state |"));
+        assert!(body.contains("| deleted | 🟡 changes | 0 | 0 | 0 | 0 | 7 |"));
         assert!(!body.contains("| empty |"));
     }
 
