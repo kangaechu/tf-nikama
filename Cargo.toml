@@ -1,8 +1,8 @@
 [package]
 name = "nikama"
 version = "0.13.0"
-edition = "2021"
-rust-version = "1.91"
+edition = "2024"
+rust-version = "1.100"
 description = "Backendless Terraform/OpenTofu PR automation for GitHub Actions (a Rust re-implementation of Digger's backendless mode)"
 license = "Apache-2.0"
 repository = "https://github.com/kangaechu/tf-nikama"

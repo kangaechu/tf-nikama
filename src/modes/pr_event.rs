@@ -1,15 +1,15 @@
 //! PR event mode: `pull_request` and `issue_comment` events.
 
-use super::exit;
-use super::run::{run_by_levels, run_parallel, JobResult, Outcome, RunContext};
 use super::Env;
+use super::exit;
+use super::run::{JobResult, Outcome, RunContext, run_by_levels, run_parallel};
 use crate::config::{CommentMode, Config, LockMode};
 use crate::engine::{Command, Job};
 use crate::github::comment_cmd::help_text;
 use crate::github::events::{
-    classify_pr_event, jobs_for_comment, jobs_for_pull_request, select_projects, PrSelector,
+    PrSelector, classify_pr_event, jobs_for_comment, jobs_for_pull_request, select_projects,
 };
-use crate::github::{parse_comment, CommentVerb, GithubClient, GithubContext};
+use crate::github::{CommentVerb, GithubClient, GithubContext, parse_comment};
 use crate::lock::{HolderStatus, LockOutcome, PrLocker};
 use crate::report::writer::ReportWriterTask;
 use crate::report::{ReportWriter, RowStatus, RunReport};
@@ -1745,23 +1745,21 @@ pub(super) async fn release_locks_after_merge(
 
 fn write_outputs(pr_number: u64) {
     use std::io::Write;
-    if let Some(path) = crate::util::env_opt("GITHUB_OUTPUT") {
-        if let Ok(mut f) = std::fs::OpenOptions::new()
+    if let Some(path) = crate::util::env_opt("GITHUB_OUTPUT")
+        && let Ok(mut f) = std::fs::OpenOptions::new()
             .append(true)
             .create(true)
             .open(&path)
-        {
-            let _ = writeln!(f, "pr_number={}", pr_number);
-        }
+    {
+        let _ = writeln!(f, "pr_number={}", pr_number);
     }
     // Digger compatibility: it exported DIGGER_PR_NUMBER via GITHUB_ENV.
-    if let Some(path) = crate::util::env_opt("GITHUB_ENV") {
-        if let Ok(mut f) = std::fs::OpenOptions::new()
+    if let Some(path) = crate::util::env_opt("GITHUB_ENV")
+        && let Ok(mut f) = std::fs::OpenOptions::new()
             .append(true)
             .create(true)
             .open(&path)
-        {
-            let _ = writeln!(f, "DIGGER_PR_NUMBER={}", pr_number);
-        }
+    {
+        let _ = writeln!(f, "DIGGER_PR_NUMBER={}", pr_number);
     }
 }

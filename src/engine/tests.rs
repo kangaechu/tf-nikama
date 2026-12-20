@@ -3,7 +3,7 @@
 
 use super::runner::{apply_args, destroy_args, init_args, plan_args};
 use super::*;
-use crate::config::{load_from_str, Config};
+use crate::config::{Config, load_from_str};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -87,12 +87,12 @@ fn runner_argument_builders() {
 #[test]
 fn runner_args_expand_env() {
     let _g = crate::util::test_env_guard();
-    std::env::set_var("NIKAMA_TEST_VARFILE", "env.tfvars");
+    crate::util::test_set_var("NIKAMA_TEST_VARFILE", "env.tfvars");
     assert_eq!(
         init_args(&["-backend-config=$NIKAMA_TEST_VARFILE".into()])[1],
         "-backend-config=env.tfvars"
     );
-    std::env::remove_var("NIKAMA_TEST_VARFILE");
+    crate::util::test_remove_var("NIKAMA_TEST_VARFILE");
 }
 
 #[test]
@@ -258,9 +258,10 @@ async fn plan_apply_destroy_roundtrip() {
     assert_eq!(plan.summary.create, 1);
     assert!(!plan.is_empty());
     assert!(plan.plan_file.exists());
-    assert!(plan
-        .plan_text
-        .contains("terraform_data.demo will be created"));
+    assert!(
+        plan.plan_text
+            .contains("terraform_data.demo will be created")
+    );
     assert!(
         plan.plan_text.contains("<REDACTED>"),
         "filter_regex applied: {}",

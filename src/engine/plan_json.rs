@@ -309,8 +309,10 @@ mod tests {
 
         assert_eq!(s.short(), "+0 ~0 -0 ±0 forget 1");
         assert!(!s.is_empty());
-        assert!(plan_summary_table(&s)
-            .contains("| `github_repository.docs` | forget (remove from state) |"));
+        assert!(
+            plan_summary_table(&s)
+                .contains("| `github_repository.docs` | forget (remove from state) |")
+        );
 
         for actions in [r#"["forget","create"]"#, r#"["create","forget"]"#] {
             let json = format!(

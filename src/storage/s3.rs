@@ -1,14 +1,14 @@
 //! S3 plan storage.
 
 use super::{
-    decode_args, decode_no_changes, PlanMeta, PlanStorage, StoredPlan, HEAD_SHA_METADATA_KEY,
-    PLAN_ARGS_METADATA_KEY, PLAN_NO_CHANGES_METADATA_KEY,
+    HEAD_SHA_METADATA_KEY, PLAN_ARGS_METADATA_KEY, PLAN_NO_CHANGES_METADATA_KEY, PlanMeta,
+    PlanStorage, StoredPlan, decode_args, decode_no_changes,
 };
 use async_trait::async_trait;
+use aws_sdk_s3::Client;
 use aws_sdk_s3::error::SdkError;
 use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::types::ServerSideEncryption;
-use aws_sdk_s3::Client;
 
 #[derive(Debug, Clone)]
 pub enum Encryption {

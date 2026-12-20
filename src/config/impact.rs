@@ -133,10 +133,10 @@ pub fn impacted_projects(
     if config.dependency_mode == DependencyMode::Hard {
         let names: Vec<String> = impacted.iter().map(|p| p.name.clone()).collect();
         for d in config.graph.descendants(&names) {
-            if let Some(p) = config.project(&d) {
-                if p.matches_base_branch(base_branch) {
-                    impacted.push(p.clone());
-                }
+            if let Some(p) = config.project(&d)
+                && p.matches_base_branch(base_branch)
+            {
+                impacted.push(p.clone());
             }
         }
         // Keep configuration order.

@@ -2,7 +2,7 @@
 
 use crate::config::{Config, OnFailure};
 use crate::engine::aws_auth::populate_job_credentials;
-use crate::engine::{plan_summary_table, ApplyResult, Command, Job, JobExecutor, PlanResult};
+use crate::engine::{ApplyResult, Command, Job, JobExecutor, PlanResult, plan_summary_table};
 use crate::lock::{LockOutcome, PrLocker};
 use crate::report::{DetailKind, ReportWriter, RowStatus};
 use crate::storage::PlanStorage;
@@ -247,11 +247,7 @@ pub(super) fn check_stored_plan_commit(
 }
 
 fn short_sha(sha: &str) -> &str {
-    if sha.len() > 12 {
-        &sha[..12]
-    } else {
-        sha
-    }
+    if sha.len() > 12 { &sha[..12] } else { sha }
 }
 
 fn format_exec_error(e: &crate::engine::ExecError) -> String {

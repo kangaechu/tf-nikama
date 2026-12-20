@@ -88,47 +88,47 @@ async fn noop_lock_behaviour() {
 async fn from_env_selection() {
     let _g = crate::util::test_env_guard();
     for v in ["LOCK_PROVIDER", "DISABLE_LOCKING"] {
-        std::env::remove_var(v);
+        crate::util::test_remove_var(v);
     }
     assert_eq!(from_env(false).await.unwrap().name(), "noop");
 
-    std::env::set_var("DISABLE_LOCKING", "true");
+    crate::util::test_set_var("DISABLE_LOCKING", "true");
     assert_eq!(from_env(true).await.unwrap().name(), "noop");
-    std::env::remove_var("DISABLE_LOCKING");
+    crate::util::test_remove_var("DISABLE_LOCKING");
 
-    std::env::set_var("LOCK_PROVIDER", "noop");
+    crate::util::test_set_var("LOCK_PROVIDER", "noop");
     assert_eq!(from_env(true).await.unwrap().name(), "noop");
 
-    std::env::remove_var("GOOGLE_STORAGE_LOCK_BUCKET");
-    std::env::set_var("LOCK_PROVIDER", "gcp");
+    crate::util::test_remove_var("GOOGLE_STORAGE_LOCK_BUCKET");
+    crate::util::test_set_var("LOCK_PROVIDER", "gcp");
     let err = from_env(true).await.err().unwrap().to_string();
     assert!(err.contains("GOOGLE_STORAGE_LOCK_BUCKET"), "{}", err);
 
-    std::env::set_var("GOOGLE_STORAGE_LOCK_BUCKET", "Locks");
-    std::env::set_var("STORAGE_EMULATOR_HOST", "localhost:1");
+    crate::util::test_set_var("GOOGLE_STORAGE_LOCK_BUCKET", "Locks");
+    crate::util::test_set_var("STORAGE_EMULATOR_HOST", "localhost:1");
     assert_eq!(from_env(true).await.unwrap().name(), "gcs");
-    std::env::remove_var("STORAGE_EMULATOR_HOST");
-    std::env::remove_var("GOOGLE_STORAGE_LOCK_BUCKET");
+    crate::util::test_remove_var("STORAGE_EMULATOR_HOST");
+    crate::util::test_remove_var("GOOGLE_STORAGE_LOCK_BUCKET");
 
-    std::env::remove_var("AWS_S3_LOCK_BUCKET");
-    std::env::set_var("LOCK_PROVIDER", "s3");
+    crate::util::test_remove_var("AWS_S3_LOCK_BUCKET");
+    crate::util::test_set_var("LOCK_PROVIDER", "s3");
     let err = from_env(true).await.err().unwrap().to_string();
     assert!(err.contains("AWS_S3_LOCK_BUCKET"), "{}", err);
 
-    std::env::set_var("AWS_S3_LOCK_BUCKET", "locks");
-    std::env::set_var("AWS_REGION", "us-east-1");
+    crate::util::test_set_var("AWS_S3_LOCK_BUCKET", "locks");
+    crate::util::test_set_var("AWS_REGION", "us-east-1");
     assert_eq!(from_env(true).await.unwrap().name(), "s3");
-    std::env::remove_var("AWS_REGION");
-    std::env::remove_var("AWS_S3_LOCK_BUCKET");
+    crate::util::test_remove_var("AWS_REGION");
+    crate::util::test_remove_var("AWS_S3_LOCK_BUCKET");
 
-    std::env::set_var("LOCK_PROVIDER", "azure");
+    crate::util::test_set_var("LOCK_PROVIDER", "azure");
     let err = from_env(true).await.err().unwrap().to_string();
     assert!(err.contains("not supported"), "{}", err);
 
-    std::env::set_var("LOCK_PROVIDER", "bogus");
+    crate::util::test_set_var("LOCK_PROVIDER", "bogus");
     let err = from_env(true).await.err().unwrap().to_string();
     assert!(err.contains("unknown LOCK_PROVIDER"), "{}", err);
-    std::env::remove_var("LOCK_PROVIDER");
+    crate::util::test_remove_var("LOCK_PROVIDER");
 }
 
 #[tokio::test]

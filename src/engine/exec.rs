@@ -1,11 +1,11 @@
 //! Executes a job's plan / apply / destroy stages.
 
+use super::Job;
 use super::output::{cleanup_apply_output, cleanup_plan_output};
 use super::plan_json::{
-    apply_summary_from_output, plan_summary_from_json, ApplySummary, PlanSummary,
+    ApplySummary, PlanSummary, apply_summary_from_output, plan_summary_from_json,
 };
-use super::runner::{run_streaming, CmdOutput, IacRunner};
-use super::Job;
+use super::runner::{CmdOutput, IacRunner, run_streaming};
 use crate::config::Step;
 use crate::util::merge_maps;
 use std::collections::BTreeMap;

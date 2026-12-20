@@ -3,7 +3,7 @@
 use super::comment::{RowStatus, RunReport};
 use crate::config::CommentMode;
 use crate::engine::Command;
-use crate::github::{client::CommentInfo, GithubClient};
+use crate::github::{GithubClient, client::CommentInfo};
 use std::collections::HashMap;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
