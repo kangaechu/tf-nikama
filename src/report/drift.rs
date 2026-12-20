@@ -1,7 +1,7 @@
 //! Drift notifications: Slack webhook and GitHub Issues.
 
 use super::COMMENT_MAX_CHARS;
-use crate::engine::{plan_summary_table, PlanSummary};
+use crate::engine::{PlanSummary, plan_summary_table};
 use crate::github::GithubClient;
 use crate::util::truncate_chars;
 use async_trait::async_trait;

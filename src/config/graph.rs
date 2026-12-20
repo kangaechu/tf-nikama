@@ -1,10 +1,10 @@
 //! Project dependency graph.
 
 use super::{ConfigError, Project};
+use petgraph::Direction;
 use petgraph::algo::toposort;
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::visit::EdgeRef;
-use petgraph::Direction;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// Directed graph with an edge from each dependency to its dependent

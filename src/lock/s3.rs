@@ -7,9 +7,9 @@
 
 use super::Lock;
 use async_trait::async_trait;
+use aws_sdk_s3::Client;
 use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::primitives::ByteStream;
-use aws_sdk_s3::Client;
 use std::time::Duration;
 
 pub const LOCK_ID_KEY: &str = "lockid";

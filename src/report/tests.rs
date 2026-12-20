@@ -1,11 +1,11 @@
 //! Report rendering, comment writer and drift notifier tests.
 
+use super::COMMENT_MAX_CHARS;
 use super::comment::*;
 use super::drift::{
     DriftNotifier, DriftRunSummary, DriftTarget, GithubIssueNotifier, SlackWebhook,
 };
 use super::writer::ReportWriter;
-use super::COMMENT_MAX_CHARS;
 use crate::config::{CommentMode, ShowEmptyPlans};
 use crate::engine::{ApplySummary, Command, PlanSummary};
 use crate::github::GithubClient;
@@ -159,9 +159,11 @@ fn per_project_rendering_has_distinct_markers() {
     let parts = report(Command::Plan, ShowEmptyPlans::Table).render_per_project();
     let names: Vec<&str> = parts.iter().map(|(n, _)| n.as_str()).collect();
     assert_eq!(names, vec!["a-changes", "b-empty", "c-locked"]);
-    assert!(parts[0]
-        .1
-        .starts_with("<!-- nikama:run=42:attempt=1 project=a-changes -->"));
+    assert!(
+        parts[0]
+            .1
+            .starts_with("<!-- nikama:run=42:attempt=1 project=a-changes -->")
+    );
     assert!(parts[0].1.contains("| a-changes |"));
     assert!(!parts[0].1.contains("| b-empty |"));
 }
@@ -509,7 +511,9 @@ async fn slack_notifier_full_plan_mode_splits_the_plan_after_the_summary() {
     assert_eq!(texts.len(), 4);
     assert!(texts[0].starts_with(&format!("{prefix}\n:warning: *Drift detected:* `proj`")));
     assert!(!texts[0].contains("line 0000"));
-    assert!(texts[0].ends_with("Fix: comment `digger apply -p proj` on a PR touching this project"));
+    assert!(
+        texts[0].ends_with("Fix: comment `digger apply -p proj` on a PR touching this project")
+    );
     assert!(texts[1].starts_with("*Project:* `proj` (plan 1/3)\n```\nline 0000\n"));
     assert!(texts[3].starts_with("*Project:* `proj` (plan 3/3)\n"));
     assert!(texts[3].ends_with("line 0999\n```"));
@@ -877,12 +881,14 @@ async fn writer_hides_only_fully_superseded_plans_after_publication() {
         };
         let (writer, task) = ReportWriter::start(github(&server), 5, current, mode);
         writer.flush().await;
-        assert!(!server
-            .received_requests()
-            .await
-            .unwrap()
-            .iter()
-            .any(|r| r.url.path() == "/graphql"));
+        assert!(
+            !server
+                .received_requests()
+                .await
+                .unwrap()
+                .iter()
+                .any(|r| r.url.path() == "/graphql")
+        );
         writer.update(move |r| {
             r.row_mut("p").status = if scenario == "failed-plan" {
                 RowStatus::Failed
@@ -903,10 +909,12 @@ async fn writer_hides_only_fully_superseded_plans_after_publication() {
                 .unwrap();
             let mutation: serde_json::Value =
                 serde_json::from_slice(&requests[index].body).unwrap();
-            assert!(mutation["query"]
-                .as_str()
-                .unwrap()
-                .contains("classifier: OUTDATED"));
+            assert!(
+                mutation["query"]
+                    .as_str()
+                    .unwrap()
+                    .contains("classifier: OUTDATED")
+            );
             assert!(requests[..index].iter().any(|r| r.method == "PATCH"));
         }
         server.verify().await;

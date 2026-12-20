@@ -339,9 +339,11 @@ mod tests {
                 .filter_map(|r| r.body_json::<serde_json::Value>().ok())
                 .collect();
             assert!(bodies.iter().any(|body| body["state"] == "failure"));
-            assert!(bodies.iter().any(|body| body["body"]
-                .as_str()
-                .is_some_and(|s| s.contains("fresh checkout"))));
+            assert!(bodies.iter().any(|body| {
+                body["body"]
+                    .as_str()
+                    .is_some_and(|s| s.contains("fresh checkout"))
+            }));
         }
     }
 }

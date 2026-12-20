@@ -10,7 +10,7 @@ mod runner;
 mod tests;
 
 pub use exec::{ApplyResult, ExecError, JobExecutor, PlanResult};
-pub use plan_json::{plan_summary_table, ApplySummary, PlanSummary};
+pub use plan_json::{ApplySummary, PlanSummary, plan_summary_table};
 pub use runner::IacTool;
 
 use crate::config::{Project, Workflow};

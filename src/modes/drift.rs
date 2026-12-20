@@ -1,9 +1,9 @@
 //! Drift detection mode: plan every drift-enabled project and notify.
 
-use super::exit;
-use super::run::{run_parallel, Outcome, RunContext};
 use super::Env;
-use crate::config::{matches_patterns, Config};
+use super::exit;
+use super::run::{Outcome, RunContext, run_parallel};
+use crate::config::{Config, matches_patterns};
 use crate::engine::{Command, Job};
 use crate::github::GithubClient;
 use crate::report::drift::{DriftRunSummary, DriftTarget};
@@ -163,9 +163,5 @@ pub async fn run(
         tracing::error!(error = %e, "failed to send drift run summary");
         failed = true;
     }
-    if failed {
-        exit::JOB_FAILED
-    } else {
-        exit::OK
-    }
+    if failed { exit::JOB_FAILED } else { exit::OK }
 }
